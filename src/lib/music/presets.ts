@@ -12,7 +12,7 @@ type PresetStep = {
 
 export type Preset = {
   id: string;
-  group: "cancion" | "hardstyle";
+  group: "cancion" | "hardstyle" | "techno";
   name: string;
   blurb: string;
   scale: ScaleId;
@@ -20,6 +20,9 @@ export type Preset = {
   steps: PresetStep[];
   patterns?: Partial<Record<TrackId, string>>;
   leadVoice?: LeadVoice;
+  voices?: Partial<Record<TrackId, LeadVoice>>;
+  room?: number;
+  grit?: number;
 };
 
 const SONG = {
@@ -39,6 +42,12 @@ const HS = {
   hat: "eighth",
   clap: "back",
 } as const;
+
+const GROUP_MIX: Record<Preset["group"], { room: number; grit: number }> = {
+  cancion: { room: 0.12, grit: 0.1 },
+  hardstyle: { room: 0.52, grit: 0.66 },
+  techno: { room: 0.3, grit: 0.84 },
+};
 
 export const PRESETS: Preset[] = [
   {
@@ -237,6 +246,117 @@ export const PRESETS: Preset[] = [
     patterns: { ...HS, bass: "octave" },
     leadVoice: "screech",
   },
+  {
+    id: "hs-drop",
+    group: "hardstyle",
+    name: "Drop con sala",
+    blurb: "Hueco, swell y kick con cola. El golpe entra en el uno.",
+    scale: "minor",
+    bpm: 150,
+    steps: [
+      { degree: 0, beats: 4 },
+      { degree: 5, beats: 4 },
+      { degree: 6, beats: 4 },
+      { degree: 0, beats: 4 },
+    ],
+    patterns: { ...HS, kick: "drop", chord: "offbeat", lead: "stab" },
+    leadVoice: "screech",
+    voices: { kick: "tail", chord: "supersaw", bass: "supersaw" },
+    room: 0.78,
+    grit: 0.74,
+  },
+  {
+    id: "hs-tail",
+    group: "hardstyle",
+    name: "Kick largo",
+    blurb: "4/4 con reverberación sucia en cada bombo.",
+    scale: "harmonic",
+    bpm: 152,
+    steps: [
+      { degree: 0, beats: 4 },
+      { degree: 5, beats: 4 },
+      { degree: 3, beats: 4 },
+      { degree: 6, beats: 4 },
+    ],
+    patterns: { ...HS, kick: "four", lead: "stab", hat: "offbeat" },
+    leadVoice: "screech",
+    voices: { kick: "tail" },
+    room: 0.86,
+    grit: 0.68,
+  },
+  {
+    id: "ht-rumble",
+    group: "techno",
+    name: "Rumble industrial",
+    blurb: "Kick metálico, bajo en 16avos y stabs de chapa.",
+    scale: "phrygian",
+    bpm: 146,
+    steps: [
+      { degree: 0, beats: 8 },
+      { degree: 1, beats: 8 },
+    ],
+    patterns: {
+      kick: "four",
+      bass: "rumble",
+      chord: "offbeat",
+      lead: "stab",
+      hat: "roll",
+      clap: "push",
+    },
+    voices: { kick: "metal", bass: "rumble", chord: "industrial", lead: "industrial" },
+    room: 0.36,
+    grit: 0.9,
+  },
+  {
+    id: "ht-acid",
+    group: "techno",
+    name: "Ácido de nave",
+    blurb: "Línea resonante, FM arriba y hats en roll.",
+    scale: "minor",
+    bpm: 142,
+    steps: [
+      { degree: 0, beats: 4 },
+      { degree: 0, beats: 4 },
+      { degree: 3, beats: 4 },
+      { degree: 5, beats: 4 },
+    ],
+    patterns: {
+      kick: "stutter",
+      bass: "acid",
+      chord: "stab",
+      lead: "seq",
+      hat: "roll",
+      clap: "off",
+    },
+    voices: { kick: "metal", bass: "acid", chord: "acid", lead: "fm" },
+    room: 0.28,
+    grit: 0.82,
+  },
+  {
+    id: "ht-warehouse",
+    group: "techno",
+    name: "Warehouse",
+    blurb: "Hard techno seco. Distorsión al límite, poca sala.",
+    scale: "minor",
+    bpm: 150,
+    steps: [
+      { degree: 0, beats: 4, quality: "5" },
+      { degree: 1, beats: 4, quality: "5" },
+      { degree: 0, beats: 4, quality: "5" },
+      { degree: 6, beats: 4, quality: "5" },
+    ],
+    patterns: {
+      kick: "stutter",
+      bass: "rumble",
+      chord: "gate",
+      lead: "stab",
+      hat: "sixteenth",
+      clap: "push",
+    },
+    voices: { kick: "metal", bass: "rumble", chord: "industrial", lead: "fm" },
+    room: 0.16,
+    grit: 0.94,
+  },
 ];
 
 export function applyPreset(project: Project, preset: Preset): Project {
@@ -254,7 +374,14 @@ export function applyPreset(project: Project, preset: Preset): Project {
     tracks[id] = { ...tracks[id] };
     if (pattern) tracks[id] = { ...tracks[id], pattern };
   }
+  if (preset.voices) {
+    for (const id of Object.keys(preset.voices) as TrackId[]) {
+      const voice = preset.voices[id];
+      if (voice) tracks[id] = { ...tracks[id], voice };
+    }
+  }
   if (preset.leadVoice) tracks.lead = { ...tracks.lead, voice: preset.leadVoice };
+  const mix = GROUP_MIX[preset.group];
   return {
     ...project,
     scale: preset.scale,
@@ -262,6 +389,8 @@ export function applyPreset(project: Project, preset: Preset): Project {
     steps,
     tracks,
     soloStepId: null,
+    room: preset.room ?? mix.room,
+    grit: preset.grit ?? mix.grit,
   };
 }
 

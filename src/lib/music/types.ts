@@ -3,7 +3,17 @@ import type { Quality, ScaleId } from "@/lib/music/theory";
 export const TRACK_IDS = ["kick", "bass", "chord", "lead", "hat", "clap"] as const;
 export type TrackId = (typeof TRACK_IDS)[number];
 
-export type LeadVoice = "supersaw" | "screech" | "pluck";
+export type LeadVoice =
+  | "supersaw"
+  | "screech"
+  | "pluck"
+  | "industrial"
+  | "acid"
+  | "fm"
+  | "rumble"
+  | "punch"
+  | "tail"
+  | "metal";
 
 export type LeadStep = { degree: number; octave: number } | null;
 
@@ -36,6 +46,8 @@ export type Project = {
   scale: ScaleId;
   loop: boolean;
   master: number;
+  room: number;
+  grit: number;
   bassOctave: number;
   steps: ChordStep[];
   tracks: Record<TrackId, TrackState>;

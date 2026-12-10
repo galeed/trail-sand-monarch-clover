@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Pause, Play, Repeat, Undo2, Zap } from "lucide-react";
-import { isPlaying, playRiser, togglePlayback } from "@/lib/audio/engine";
+import { isPlaying, playDrop, playRiser, togglePlayback } from "@/lib/audio/engine";
 import { cn } from "@/lib/cn";
 import { formatPosition } from "@/lib/music/theory";
 import { useDaw } from "@/lib/store";
@@ -37,6 +37,14 @@ export function TransportBar() {
           )}
         >
           <Repeat className="size-4" />
+        </button>
+        <button
+          type="button"
+          aria-label="Disparar drop"
+          onClick={() => void playDrop()}
+          className="inline-flex h-11 items-center rounded-lg border border-line bg-raised px-3 font-mono text-xs font-semibold tracking-wide text-honey"
+        >
+          Drop
         </button>
         <button
           type="button"

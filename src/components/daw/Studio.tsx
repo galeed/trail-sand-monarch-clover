@@ -36,7 +36,7 @@ import {
 import type { Project } from "@/lib/music/types";
 import { TRACK_IDS } from "@/lib/music/types";
 import { downloadBlob, safeName } from "@/lib/music/wav";
-import { PATTERN_OPTIONS, TRACK_META, useDaw } from "@/lib/store";
+import { PATTERN_OPTIONS, TRACK_META, VOICE_OPTIONS, useDaw } from "@/lib/store";
 import { usePlayIndex, useProject } from "@/components/daw/hooks";
 import { Choice, Panel, Slider } from "@/components/daw/ui";
 import { Visualizer } from "@/components/daw/Visualizer";
@@ -104,7 +104,7 @@ function Header({ project }: { project: Project }) {
           <p className="text-xl leading-none font-extrabold tracking-tight">
             MEOW <span className="font-mono text-sm font-medium text-honey">DAW</span>
           </p>
-          <p className="text-sm text-muted">Progresiones, reverse bass y export</p>
+          <p className="text-sm text-muted">Kicks, drops y hard techno</p>
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -380,6 +380,7 @@ function Editor({ project }: { project: Project }) {
       <Panel title="Presets">
         <PresetGroup title="Canción" group="cancion" onPick={applyPresetId} />
         <PresetGroup title="Hardstyle" group="hardstyle" onPick={applyPresetId} />
+        <PresetGroup title="Hard techno" group="techno" onPick={applyPresetId} />
       </Panel>
     </div>
   );
@@ -413,7 +414,7 @@ function PresetGroup({
   onPick,
 }: {
   title: string;
-  group: "cancion" | "hardstyle";
+  group: "cancion" | "hardstyle" | "techno";
   onPick: (id: string) => void;
 }) {
   const items = PRESETS.filter((preset) => preset.group === group);
@@ -494,6 +495,22 @@ function Patterns({ project }: { project: Project }) {
               </Choice>
             ))}
           </div>
+          {VOICE_OPTIONS[id].length > 0 && (
+            <div className="mt-3">
+              <p className="mb-2 text-xs text-muted">Sintetizador</p>
+              <div className="flex flex-wrap gap-1">
+                {VOICE_OPTIONS[id].map((option) => (
+                  <Choice
+                    key={option.id}
+                    active={project.tracks[id].voice === option.id}
+                    onClick={() => setTrack(id, { voice: option.id })}
+                  >
+                    {option.label}
+                  </Choice>
+                ))}
+              </div>
+            </div>
+          )}
           {id === "bass" && (
             <div className="mt-3">
               <p className="mb-2 text-xs text-muted">Octava del bajo</p>
@@ -537,15 +554,13 @@ function LeadPanel({ project, playIndex }: { project: Project; playIndex: number
         Elige un grado y pinta los 16 pasos de un compás. Se repite sobre toda la progresión y sigue la tonalidad.
       </p>
       <div className="mb-3 flex flex-wrap gap-1">
-        {(
-          [
-            ["supersaw", "Supersaw"],
-            ["screech", "Screech"],
-            ["pluck", "Pluck"],
-          ] as const
-        ).map(([id, label]) => (
-          <Choice key={id} active={voice === id} onClick={() => setTrack("lead", { voice: id })}>
-            {label}
+        {VOICE_OPTIONS.lead.map((option) => (
+          <Choice
+            key={option.id}
+            active={voice === option.id}
+            onClick={() => setTrack("lead", { voice: option.id })}
+          >
+            {option.label}
           </Choice>
         ))}
       </div>
@@ -596,6 +611,8 @@ function Mixer({ project }: { project: Project }) {
   const [focus, setFocus] = useState<(typeof TRACK_IDS)[number]>("bass");
   const setTrack = useDaw((s) => s.setTrack);
   const setMaster = useDaw((s) => s.setMaster);
+  const setRoom = useDaw((s) => s.setRoom);
+  const setGrit = useDaw((s) => s.setGrit);
   const track = project.tracks[focus];
   const meta = TRACK_META[focus];
 
@@ -610,6 +627,27 @@ function Mixer({ project }: { project: Project }) {
         display={`${Math.round(project.master * 100)}%`}
         onChange={setMaster}
       />
+      <Slider
+        label="Sala"
+        min={0}
+        max={1}
+        step={0.01}
+        value={project.room}
+        display={`${Math.round(project.room * 100)}`}
+        onChange={setRoom}
+      />
+      <Slider
+        label="Agresividad"
+        min={0}
+        max={1}
+        step={0.01}
+        value={project.grit}
+        display={`${Math.round(project.grit * 100)}`}
+        onChange={setGrit}
+      />
+      <p className="mb-1 text-sm text-muted">
+        La sala alarga kicks y drops. La agresividad aprieta el sidechain y la distorsión de la mezcla.
+      </p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {TRACK_IDS.map((id) => {
           const item = project.tracks[id];
@@ -696,8 +734,8 @@ function ExportPanel({ project }: { project: Project }) {
   return (
     <Panel title="Exportar">
       <p className="mb-3 text-sm text-muted">
-        {Number.isInteger(bars) ? bars : bars.toFixed(2)} compases por vuelta, {beats} tiempos. El render usa el mismo kit
-        que estás escuchando, con el reverse bass y los screeches incluidos.
+        {Number.isInteger(bars) ? bars : bars.toFixed(2)} compases por vuelta, {beats} tiempos. El WAV incluye el kick, la
+        sala, los drops y los sintes que estás oyendo.
       </p>
       <div className="mb-3 flex flex-wrap gap-1">
         {[1, 2, 4, 8].map((count) => (

@@ -37,12 +37,27 @@ export function hitsForSlice(project: Project, index16: number): Hit[] {
 
   if (!tracks.kick.mute && tracks.kick.pattern !== "off") {
     const inBar = i % 16;
-    const on =
-      (tracks.kick.pattern === "four" && pos === 0) ||
-      (tracks.kick.pattern === "half" && pos === 0 && beatIndex % 2 === 0) ||
-      (tracks.kick.pattern === "offbeat" && pos === 2) ||
-      (tracks.kick.pattern === "break" && (inBar === 0 || inBar === 6 || inBar === 8 || inBar === 14));
-    if (on) hits.push(hit("kick", 36, 0, 0.5, 1, 0));
+    const pattern = tracks.kick.pattern;
+    if (pattern === "drop") {
+      const phraseLen = loop16 >= 32 ? 32 : 16;
+      const phrase = i % phraseLen;
+      const gapAt = phraseLen - 4;
+      if (phrase === gapAt) hits.push(hit("kick", 34, 0, 0.95, 1, 0));
+      else if (pos === 0 && phrase < gapAt) {
+        const heavy = phrase === 0;
+        hits.push(hit("kick", heavy ? 35 : 36, 0, heavy ? 0.9 : 0.45, 1, 0));
+      }
+    } else if (pattern === "stutter") {
+      if (pos === 0) hits.push(hit("kick", 36, 0, 0.32, 1, 0));
+      if (pos === 3) hits.push(hit("kick", 37, 0, 0.1, 0.62, 0));
+    } else {
+      const on =
+        (pattern === "four" && pos === 0) ||
+        (pattern === "half" && pos === 0 && beatIndex % 2 === 0) ||
+        (pattern === "offbeat" && pos === 2) ||
+        (pattern === "break" && (inBar === 0 || inBar === 6 || inBar === 8 || inBar === 14));
+      if (on) hits.push(hit("kick", 36, 0, 0.5, 1, 0));
+    }
   }
 
   if (!tracks.bass.mute && tracks.bass.pattern !== "off") {
@@ -58,6 +73,13 @@ export function hitsForSlice(project: Project, index16: number): Hit[] {
     }
     if (pattern === "octave" && (pos === 0 || pos === 2)) {
       hits.push(hit("bass", bassMidi + (pos === 2 ? 12 : 0), 0, 0.42, 0.9, 0));
+    }
+    if (pattern === "rumble") {
+      hits.push(hit("bass", bassMidi, 0, 0.16, pos === 0 ? 1 : 0.7, 0));
+    }
+    if (pattern === "acid" && (pos === 0 || pos === 2 || pos === 3)) {
+      const glide = pos === 3 ? -12 : pos === 2 ? 7 : 0;
+      hits.push(hit("bass", bassMidi, 0, 0.22, pos === 0 ? 1 : 0.78, glide));
     }
   }
 
@@ -115,10 +137,20 @@ export function hitsForSlice(project: Project, index16: number): Hit[] {
       hits.push(hit("hat", 42, 0, 0.12, pos === 0 ? 0.75 : 0.38, 0));
     }
     if (pattern === "offbeat" && pos === 2) hits.push(hit("hat", 46, 0, 0.25, 0.7, 0));
+    if (pattern === "roll") {
+      const accent = pos === 0 ? 0.82 : pos === 2 ? 0.58 : 0.34;
+      hits.push(hit("hat", pos === 2 ? 46 : 42, 0, 0.1, accent, 0));
+    }
   }
 
-  if (!tracks.clap.mute && tracks.clap.pattern === "back" && pos === 0 && beatIndex % 2 === 1) {
-    hits.push(hit("clap", 39, 0, 0.3, 0.95, 0));
+  if (!tracks.clap.mute && tracks.clap.pattern !== "off") {
+    const pattern = tracks.clap.pattern;
+    if (pattern === "back" && pos === 0 && beatIndex % 2 === 1) {
+      hits.push(hit("clap", 39, 0, 0.3, 0.95, 0));
+    }
+    if (pattern === "push" && ((pos === 0 && beatIndex % 2 === 1) || pos === 2)) {
+      hits.push(hit("clap", 39, 0, 0.22, pos === 0 ? 0.95 : 0.42, 0));
+    }
   }
 
   return hits;

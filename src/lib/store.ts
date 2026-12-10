@@ -9,7 +9,7 @@ import {
   normalizeProject,
   uid,
 } from "@/lib/music/project";
-import type { LeadStep, PanelId, Project, TrackId } from "@/lib/music/types";
+import type { LeadStep, LeadVoice, PanelId, Project, TrackId } from "@/lib/music/types";
 import { TRACK_IDS } from "@/lib/music/types";
 import type { Quality, ScaleId } from "@/lib/music/theory";
 import { degreeRoot, diatonicQuality } from "@/lib/music/theory";
@@ -37,6 +37,8 @@ type DawStore = {
   setKey: (root: number) => void;
   setScale: (scale: ScaleId) => void;
   setMaster: (master: number) => void;
+  setRoom: (room: number) => void;
+  setGrit: (grit: number) => void;
   setBassOctave: (octave: number) => void;
   setTrack: (id: TrackId, partial: Partial<Project["tracks"][TrackId]>) => void;
   setDegree: (id: string, degree: number) => void;
@@ -110,6 +112,8 @@ export const useDaw = create<DawStore>()(
         setKey: (root) => get().commit((p) => ({ ...p, root: ((root % 12) + 12) % 12 })),
         setScale: (scale) => get().commit((p) => ({ ...p, scale })),
         setMaster: (master) => get().patch((p) => ({ ...p, master })),
+        setRoom: (room) => get().patch((p) => ({ ...p, room: Math.min(1, Math.max(0, room)) })),
+        setGrit: (grit) => get().patch((p) => ({ ...p, grit: Math.min(1, Math.max(0, grit)) })),
         setBassOctave: (octave) => get().commit((p) => ({ ...p, bassOctave: octave })),
         setTrack: (id, partial) =>
           get().patch((p) => ({
@@ -280,7 +284,7 @@ export const TRACK_META: Record<
 > = {
   kick: {
     label: "Bombo",
-    hint: "Kick con pitch que cae y un click arriba. El cuerpo del hardstyle.",
+    hint: "Hardstyle con pitch, drop con cola en la sala, o industrial corto.",
     knobs: [
       { key: "drive", label: "Distorsión" },
       { key: "decay", label: "Cola" },
@@ -288,8 +292,8 @@ export const TRACK_META: Record<
     ],
   },
   bass: {
-    label: "Reverse bass",
-    hint: "El bajo entra en el contratiempo y cae una octava.",
+    label: "Bajo",
+    hint: "Reverse que cae, rumble en 16avos o línea ácida.",
     knobs: [
       { key: "drive", label: "Distorsión" },
       { key: "cutoff", label: "Corte" },
@@ -298,7 +302,7 @@ export const TRACK_META: Record<
   },
   chord: {
     label: "Acordes",
-    hint: "Supersaw de la progresión. En offbeat deja el downbeat al kick.",
+    hint: "Supersaw, stab industrial, ácido o screech. El offbeat deja el uno al kick.",
     knobs: [
       { key: "drive", label: "Drive" },
       { key: "cutoff", label: "Corte" },
@@ -307,7 +311,7 @@ export const TRACK_META: Record<
   },
   lead: {
     label: "Lead",
-    hint: "Supersaw, screech o pluck. La secuencia se pinta por grados de la escala.",
+    hint: "Supersaw, screech, industrial, ácido o FM. La secuencia sigue la escala.",
     knobs: [
       { key: "drive", label: "Drive" },
       { key: "cutoff", label: "Corte" },
@@ -337,6 +341,8 @@ export const TRACK_META: Record<
 export const PATTERN_OPTIONS: Record<TrackId, { id: string; label: string }[]> = {
   kick: [
     { id: "four", label: "4/4" },
+    { id: "drop", label: "Drop" },
+    { id: "stutter", label: "Stutter" },
     { id: "half", label: "Medio" },
     { id: "break", label: "Break" },
     { id: "offbeat", label: "&" },
@@ -344,6 +350,8 @@ export const PATTERN_OPTIONS: Record<TrackId, { id: string; label: string }[]> =
   ],
   bass: [
     { id: "reverse", label: "Reverse" },
+    { id: "rumble", label: "Rumble" },
+    { id: "acid", label: "Ácido" },
     { id: "offbeat", label: "Offbeat" },
     { id: "rolling", label: "Roll" },
     { id: "sustain", label: "Sostenido" },
@@ -370,13 +378,45 @@ export const PATTERN_OPTIONS: Record<TrackId, { id: string; label: string }[]> =
   hat: [
     { id: "eighth", label: "8vos" },
     { id: "sixteenth", label: "16vos" },
+    { id: "roll", label: "Roll" },
     { id: "offbeat", label: "&" },
     { id: "off", label: "Off" },
   ],
   clap: [
     { id: "back", label: "2 y 4" },
+    { id: "push", label: "Industrial" },
     { id: "off", label: "Off" },
   ],
+};
+
+export const VOICE_OPTIONS: Record<TrackId, { id: LeadVoice; label: string }[]> = {
+  kick: [
+    { id: "punch", label: "Hardstyle" },
+    { id: "tail", label: "Drop + sala" },
+    { id: "metal", label: "Industrial" },
+  ],
+  bass: [
+    { id: "supersaw", label: "Reverse" },
+    { id: "rumble", label: "Rumble" },
+    { id: "acid", label: "Ácido" },
+  ],
+  chord: [
+    { id: "supersaw", label: "Supersaw" },
+    { id: "industrial", label: "Industrial" },
+    { id: "acid", label: "Ácido" },
+    { id: "screech", label: "Screech" },
+    { id: "fm", label: "FM" },
+  ],
+  lead: [
+    { id: "supersaw", label: "Supersaw" },
+    { id: "screech", label: "Screech" },
+    { id: "industrial", label: "Industrial" },
+    { id: "acid", label: "Ácido" },
+    { id: "fm", label: "FM" },
+    { id: "pluck", label: "Pluck" },
+  ],
+  hat: [],
+  clap: [],
 };
 
 export { TRACK_IDS };

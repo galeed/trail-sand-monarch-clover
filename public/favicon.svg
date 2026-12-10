@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Meow DAW">
-  <rect width="32" height="32" rx="7" fill="#09080B"/>
-  <polygon points="4,23 10,5 16,17" fill="#FF7A32"/>
-  <polygon points="7.4,19.2 10.4,9.2 14.2,16.2" fill="#FFD36A"/>
-  <polygon points="28,23 22,5 16,17" fill="#FF7A32"/>
-  <polygon points="24.6,19.2 21.6,9.2 17.8,16.2" fill="#FFD36A"/>
-  <rect x="7" y="25" width="3.2" height="4" rx="0.6" fill="#FFD36A"/>
-  <rect x="12" y="23" width="3.2" height="6" rx="0.6" fill="#FF7A32"/>
-  <rect x="17" y="24" width="3.2" height="5" rx="0.6" fill="#FFD36A"/>
-  <rect x="22" y="22" width="3.2" height="7" rx="0.6" fill="#FF7A32"/>
+  <rect width="32" height="32" rx="7" fill="#0C0A09"/>
+  <polygon points="2.5,17 10,2.5 16,13.5" fill="#FF7A3C"/>
+  <polygon points="6.4,14.4 10,6.6 13.5,12.6" fill="#F5C16C"/>
+  <polygon points="29.5,17 22,2.5 16,13.5" fill="#FF7A3C"/>
+  <polygon points="25.6,14.4 22,6.6 18.5,12.6" fill="#F5C16C"/>
+  <circle cx="16" cy="21" r="8.4" fill="#F4EFE6"/>
+  <circle cx="16" cy="21" r="5.5" fill="#0C0A09"/>
+  <circle cx="16" cy="21" r="2.15" fill="#FF7A3C"/>
 </svg>

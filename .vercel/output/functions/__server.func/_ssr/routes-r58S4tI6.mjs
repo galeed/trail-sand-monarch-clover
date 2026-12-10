@@ -4,7 +4,7 @@ import { c as Plus, d as Download, f as Dices, g as Cat, h as ChevronLeft, i as 
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
 import { n as persist, r as create, t as createJSONStorage } from "../_libs/zustand.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/routes-D9wpnkyK.js
+//#region node_modules/.nitro/vite/services/ssr/assets/routes-r58S4tI6.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 var TRACK_IDS = [
@@ -362,19 +362,19 @@ function track(pattern, volume, cutoff, drive, decay, voice = "supersaw") {
 }
 function hardstyleTracks() {
 	return {
-		kick: track("four", .9, .62, .5, .58),
-		bass: track("reverse", .78, .4, .74, .34),
-		chord: track("offbeat", .58, .56, .32, .7),
-		lead: track("seq", .46, .62, .34, .42, "supersaw"),
-		hat: track("eighth", .34, .72, .08, .32),
-		clap: track("back", .5, .48, .18, .4)
+		kick: track("four", .96, .72, .82, .62, "punch"),
+		bass: track("reverse", .74, .48, .86, .3, "supersaw"),
+		chord: track("offbeat", .52, .64, .55, .48, "supersaw"),
+		lead: track("stab", .44, .74, .62, .36, "screech"),
+		hat: track("eighth", .32, .78, .16, .28),
+		clap: track("back", .46, .55, .28, .36)
 	};
 }
 function songTracks() {
 	return {
-		kick: track("half", .7, .4, .22, .45),
-		bass: track("sustain", .62, .28, .12, .5),
-		chord: track("strum", .7, .48, .08, .72),
+		kick: track("half", .66, .4, .22, .45, "punch"),
+		bass: track("sustain", .62, .28, .12, .5, "supersaw"),
+		chord: track("strum", .7, .48, .08, .72, "supersaw"),
 		lead: track("arp", .42, .58, .05, .55, "pluck"),
 		hat: track("eighth", .22, .6, .02, .3),
 		clap: track("off", .4, .5, .1, .4)
@@ -403,7 +403,9 @@ function factoryProject() {
 		root,
 		scale,
 		loop: true,
-		master: .82,
+		master: .74,
+		room: .58,
+		grit: .7,
 		bassOctave: 2,
 		steps: [
 			0,
@@ -427,6 +429,8 @@ function blankProject() {
 		scale,
 		loop: true,
 		master: .82,
+		room: .12,
+		grit: .1,
 		bassOctave: 2,
 		steps: [
 			0,
@@ -443,10 +447,10 @@ function normalizeProject(input) {
 	const base = factoryProject();
 	if (!input) return base;
 	const tracks = { ...base.tracks };
-	for (const id of TRACK_IDS) tracks[id] = {
+	for (const id of TRACK_IDS) tracks[id] = sanitizeTrack(id, {
 		...base.tracks[id],
 		...input.tracks?.[id]
-	};
+	});
 	const steps = input.steps?.length ? input.steps.map((s) => ({ ...s })) : base.steps;
 	const lead = input.lead?.length === 16 ? input.lead.slice() : base.lead;
 	return {
@@ -458,7 +462,9 @@ function normalizeProject(input) {
 		root: ((input.root ?? base.root) % 12 + 12) % 12,
 		scale: input.scale ?? base.scale,
 		loop: input.loop ?? true,
-		master: clamp01(input.master ?? base.master),
+		master: clamp01$1(input.master ?? base.master),
+		room: clamp01$1(input.room ?? base.room),
+		grit: clamp01$1(input.grit ?? base.grit),
 		bassOctave: input.bassOctave === 1 ? 1 : input.bassOctave === 3 ? 3 : 2,
 		steps,
 		tracks,
@@ -466,9 +472,39 @@ function normalizeProject(input) {
 		soloStepId: input.soloStepId && steps.some((s) => s.id === input.soloStepId) ? input.soloStepId : null
 	};
 }
-function clamp01(n) {
+function clamp01$1(n) {
 	if (Number.isNaN(n)) return .8;
 	return Math.min(1, Math.max(0, n));
+}
+var KICK_VOICES = [
+	"punch",
+	"tail",
+	"metal"
+];
+var BASS_VOICES = [
+	"supersaw",
+	"rumble",
+	"acid"
+];
+var TONE_VOICES = [
+	"supersaw",
+	"screech",
+	"pluck",
+	"industrial",
+	"acid",
+	"fm"
+];
+function sanitizeTrack(id, trackState) {
+	return {
+		...trackState,
+		voice: validVoice(id, trackState.voice)
+	};
+}
+function validVoice(id, voice) {
+	if (id === "kick") return KICK_VOICES.includes(voice) ? voice : "punch";
+	if (id === "bass") return BASS_VOICES.includes(voice) ? voice : "supersaw";
+	if (id === "hat" || id === "clap") return voice;
+	return TONE_VOICES.includes(voice) ? voice : "supersaw";
 }
 function clampBpm(n) {
 	if (!Number.isFinite(n)) return 150;
@@ -552,7 +588,20 @@ function hitsForSlice(project, index16) {
 	const { tracks } = project;
 	if (!tracks.kick.mute && tracks.kick.pattern !== "off") {
 		const inBar = i % 16;
-		if (tracks.kick.pattern === "four" && pos === 0 || tracks.kick.pattern === "half" && pos === 0 && beatIndex % 2 === 0 || tracks.kick.pattern === "offbeat" && pos === 2 || tracks.kick.pattern === "break" && (inBar === 0 || inBar === 6 || inBar === 8 || inBar === 14)) hits.push(hit("kick", 36, 0, .5, 1, 0));
+		const pattern = tracks.kick.pattern;
+		if (pattern === "drop") {
+			const phraseLen = loop16 >= 32 ? 32 : 16;
+			const phrase = i % phraseLen;
+			const gapAt = phraseLen - 4;
+			if (phrase === gapAt) hits.push(hit("kick", 34, 0, .95, 1, 0));
+			else if (pos === 0 && phrase < gapAt) {
+				const heavy = phrase === 0;
+				hits.push(hit("kick", heavy ? 35 : 36, 0, heavy ? .9 : .45, 1, 0));
+			}
+		} else if (pattern === "stutter") {
+			if (pos === 0) hits.push(hit("kick", 36, 0, .32, 1, 0));
+			if (pos === 3) hits.push(hit("kick", 37, 0, .1, .62, 0));
+		} else if (pattern === "four" && pos === 0 || pattern === "half" && pos === 0 && beatIndex % 2 === 0 || pattern === "offbeat" && pos === 2 || pattern === "break" && (inBar === 0 || inBar === 6 || inBar === 8 || inBar === 14)) hits.push(hit("kick", 36, 0, .5, 1, 0));
 	}
 	if (!tracks.bass.mute && tracks.bass.pattern !== "off") {
 		const bassMidi = midiFromPc(resolved.root, project.bassOctave);
@@ -562,6 +611,11 @@ function hitsForSlice(project, index16) {
 		if (pattern === "rolling") hits.push(hit("bass", bassMidi, 0, .2, pos === 0 ? 1 : .62, 0));
 		if (pattern === "sustain" && local16 === 0) hits.push(hit("bass", bassMidi, 0, Math.max(.5, step.beats * .92), .9, 0));
 		if (pattern === "octave" && (pos === 0 || pos === 2)) hits.push(hit("bass", bassMidi + (pos === 2 ? 12 : 0), 0, .42, .9, 0));
+		if (pattern === "rumble") hits.push(hit("bass", bassMidi, 0, .16, pos === 0 ? 1 : .7, 0));
+		if (pattern === "acid" && (pos === 0 || pos === 2 || pos === 3)) {
+			const glide = pos === 3 ? -12 : pos === 2 ? 7 : 0;
+			hits.push(hit("bass", bassMidi, 0, .22, pos === 0 ? 1 : .78, glide));
+		}
 	}
 	if (!tracks.chord.mute && tracks.chord.pattern !== "off" && notes.length) {
 		const pattern = tracks.chord.pattern;
@@ -598,8 +652,16 @@ function hitsForSlice(project, index16) {
 		if (pattern === "eighth" && (pos === 0 || pos === 2)) hits.push(hit("hat", 42, 0, .2, pos === 0 ? .7 : .48, 0));
 		if (pattern === "sixteenth") hits.push(hit("hat", 42, 0, .12, pos === 0 ? .75 : .38, 0));
 		if (pattern === "offbeat" && pos === 2) hits.push(hit("hat", 46, 0, .25, .7, 0));
+		if (pattern === "roll") {
+			const accent = pos === 0 ? .82 : pos === 2 ? .58 : .34;
+			hits.push(hit("hat", pos === 2 ? 46 : 42, 0, .1, accent, 0));
+		}
 	}
-	if (!tracks.clap.mute && tracks.clap.pattern === "back" && pos === 0 && beatIndex % 2 === 1) hits.push(hit("clap", 39, 0, .3, .95, 0));
+	if (!tracks.clap.mute && tracks.clap.pattern !== "off") {
+		const pattern = tracks.clap.pattern;
+		if (pattern === "back" && pos === 0 && beatIndex % 2 === 1) hits.push(hit("clap", 39, 0, .3, .95, 0));
+		if (pattern === "push" && (pos === 0 && beatIndex % 2 === 1 || pos === 2)) hits.push(hit("clap", 39, 0, .22, pos === 0 ? .95 : .42, 0));
+	}
 	return hits;
 }
 function hit(track, midi, offsetBeats, durBeats, velocity, glideSemis) {
@@ -659,6 +721,7 @@ function safeName(name) {
 	return name.toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "meow-daw";
 }
 var noiseCache = /* @__PURE__ */ new WeakMap();
+var plateCache = /* @__PURE__ */ new WeakMap();
 var readProject = () => {
 	throw new Error("Meow DAW aún no está listo");
 };
@@ -733,15 +796,46 @@ async function previewChord(midis) {
 		triggerTonal(graph, t, midi, .45, .8, 0, {
 			...track,
 			decay: .55
-		}, "chord");
+		}, "chord", project.room);
 	});
 }
 async function playRiser() {
 	const graph = ensureLive();
 	const ctx = graph.ctx;
 	if (ctx instanceof AudioContext && ctx.state !== "running") await ctx.resume();
-	applyMix(graph, readProject());
-	triggerRiser(graph, ctx.currentTime + .02, 2.2);
+	const project = readProject();
+	applyMix(graph, project);
+	triggerRiser(graph, ctx.currentTime + .02, 2.2, project.room);
+}
+async function playDrop() {
+	const graph = ensureLive();
+	const ctx = graph.ctx;
+	if (ctx instanceof AudioContext && ctx.state !== "running") await ctx.resume();
+	const project = readProject();
+	applyMix(graph, project);
+	const t = ctx.currentTime + .02;
+	const room = Math.max(project.room, .72);
+	triggerKick(graph, t, {
+		...project.tracks.kick,
+		voice: "tail",
+		decay: Math.max(project.tracks.kick.decay, .82),
+		drive: Math.max(project.tracks.kick.drive, .86),
+		cutoff: Math.max(project.tracks.kick.cutoff, .7)
+	}, 35, room);
+	triggerImpact(graph, t, room);
+	sidechain(graph, t, Math.max(project.grit, .7));
+	const step = project.steps[0];
+	if (!step) return;
+	const resolved = resolveStep(step, project);
+	const notes = chordNotes(resolved.root, resolved.quality, step.octave, step.inversion);
+	const chord = {
+		...project.tracks.chord,
+		voice: "industrial",
+		drive: Math.max(project.tracks.chord.drive, .72),
+		cutoff: Math.max(project.tracks.chord.cutoff, .66),
+		decay: .42
+	};
+	notes.forEach((midi) => triggerTonal(graph, t, midi + 12, .32, .78, 0, chord, "chord", room));
 }
 async function renderWav(project, loops) {
 	const total16 = loopSixteenths(project) * Math.max(1, loops);
@@ -756,10 +850,9 @@ async function renderWav(project, loops) {
 		const time = start + i * sp16;
 		const hits = hitsForSlice(project, i);
 		for (const h of hits) fire(graph, project, h, time + h.offsetBeats * (60 / project.bpm));
-		if (hits.some((h) => h.track === "kick") && time > lastDuck) {
-			graph.duck.gain.setValueAtTime(.28, time);
-			graph.duck.gain.linearRampToValueAtTime(1, time + .09);
-			lastDuck = time + .09;
+		if (hits.some((h) => h.track === "kick" && h.midi !== 34 && h.midi !== 37) && time > lastDuck) {
+			sidechain(graph, time, project.grit);
+			lastDuck = time + .12;
 		}
 	}
 	return audioBufferToWav(await ctx.startRendering());
@@ -790,16 +883,7 @@ function tick() {
 		if (time >= now - .03) {
 			const hits = hitsForSlice(project, nextIndex);
 			for (const h of hits) fire(live, project, h, time + h.offsetBeats * (60 / clockBpm));
-			if (hits.some((h) => h.track === "kick")) {
-				const duckAt = Math.max(time, now);
-				try {
-					live.duck.gain.setValueAtTime(.28, duckAt);
-					live.duck.gain.linearRampToValueAtTime(1, duckAt + .09);
-				} catch {
-					live.duck.gain.cancelScheduledValues(now);
-					live.duck.gain.setValueAtTime(1, now);
-				}
-			}
+			if (hits.some((h) => h.track === "kick" && h.midi !== 34 && h.midi !== 37)) sidechain(live, time, project.grit);
 		}
 		nextIndex += 1;
 	}
@@ -818,8 +902,10 @@ function absoluteIndex() {
 }
 function applyMix(graph, project) {
 	const offline = graph.ctx instanceof OfflineAudioContext;
+	const room = clamp01(project.room);
+	const grit = clamp01(project.grit);
 	if (!offline) {
-		const stamp = `${project.master}|${TRACK_IDS.map((id) => {
+		const stamp = `${project.master}|${room.toFixed(3)}|${grit.toFixed(3)}|${TRACK_IDS.map((id) => {
 			const t = project.tracks[id];
 			return `${t.mute ? 0 : t.volume.toFixed(3)}`;
 		}).join(",")}`;
@@ -827,8 +913,16 @@ function applyMix(graph, project) {
 		if (graph === live) mixStamp = stamp;
 	}
 	const now = graph.ctx.currentTime;
+	const wet = .06 + room * .7;
+	const pre = 1 + grit * 1.05;
+	const thresh = -11 - grit * 8;
+	const ratio = 3.2 + grit * 5;
 	if (offline) {
 		graph.master.gain.value = project.master;
+		graph.reverbGain.gain.value = wet;
+		graph.drive.gain.value = pre;
+		graph.comp.threshold.value = thresh;
+		graph.comp.ratio.value = ratio;
 		for (const id of TRACK_IDS) {
 			const t = project.tracks[id];
 			graph.tracks[id].gain.value = t.mute ? 0 : t.volume;
@@ -836,6 +930,10 @@ function applyMix(graph, project) {
 		return;
 	}
 	graph.master.gain.setTargetAtTime(project.master, now, .015);
+	graph.reverbGain.gain.setTargetAtTime(wet, now, .02);
+	graph.drive.gain.setTargetAtTime(pre, now, .02);
+	graph.comp.threshold.setTargetAtTime(thresh, now, .03);
+	graph.comp.ratio.setTargetAtTime(ratio, now, .03);
 	for (const id of TRACK_IDS) {
 		const t = project.tracks[id];
 		graph.tracks[id].gain.setTargetAtTime(t.mute ? 0 : t.volume, now, .015);
@@ -846,34 +944,56 @@ function fire(graph, project, h, time) {
 	const spb = 60 / (graph === live ? clockBpm : project.bpm);
 	const dur = Math.max(.05, h.durBeats * spb);
 	const track = project.tracks[h.track];
-	if (h.track === "kick") triggerKick(graph, when, track);
-	else if (h.track === "hat") triggerHat(graph, when, h.midi === 46, h.velocity, track);
-	else if (h.track === "clap") triggerClap(graph, when, h.velocity, track);
-	else if (h.track === "bass") triggerBass(graph, when, h.midi, dur, h.velocity, h.glideSemis, track);
-	else triggerTonal(graph, when, h.midi, dur, h.velocity, h.glideSemis, track, h.track === "lead" ? "lead" : "chord");
+	const room = clamp01(project.room);
+	if (h.track === "kick") {
+		if (h.midi === 34) triggerSwell(graph, when, dur, room);
+		else triggerKick(graph, when, track, h.midi, room);
+	} else if (h.track === "hat") triggerHat(graph, when, h.midi === 46, h.velocity, track);
+	else if (h.track === "clap") triggerClap(graph, when, h.velocity, track, room);
+	else if (h.track === "bass") {
+		if (track.voice === "rumble") triggerRumble(graph, when, h.midi, dur, h.velocity, track, room);
+		else if (track.voice === "acid") triggerAcidBass(graph, when, h.midi, dur, h.velocity, h.glideSemis, track);
+		else triggerBass(graph, when, h.midi, dur, h.velocity, h.glideSemis, track);
+	} else triggerTonal(graph, when, h.midi, dur, h.velocity, h.glideSemis, track, h.track === "lead" ? "lead" : "chord", room);
 }
 function createGraph(ctx) {
 	const master = ctx.createGain();
-	master.gain.value = .8;
+	master.gain.value = .74;
+	const drive = ctx.createGain();
+	drive.gain.value = 1.8;
+	const grit = ctx.createWaveShaper();
+	grit.curve = softClip(1.55);
+	grit.oversample = "2x";
 	const comp = ctx.createDynamicsCompressor();
-	comp.threshold.value = -12;
-	comp.knee.value = 6;
-	comp.ratio.value = 4;
-	comp.attack.value = .004;
-	comp.release.value = .16;
+	comp.threshold.value = -18;
+	comp.knee.value = 7;
+	comp.ratio.value = 6;
+	comp.attack.value = .0025;
+	comp.release.value = .11;
 	const clip = ctx.createWaveShaper();
-	clip.curve = softClip();
+	clip.curve = softClip(1.7);
 	clip.oversample = "2x";
 	const analyser = ctx.createAnalyser();
 	analyser.fftSize = 256;
-	analyser.smoothingTimeConstant = .78;
+	analyser.smoothingTimeConstant = .72;
 	const duck = ctx.createGain();
 	duck.gain.value = 1;
-	master.connect(comp);
+	master.connect(drive);
+	drive.connect(grit);
+	grit.connect(comp);
 	comp.connect(clip);
 	clip.connect(analyser);
 	analyser.connect(ctx.destination);
 	duck.connect(master);
+	const reverbIn = ctx.createGain();
+	reverbIn.gain.value = 1;
+	const reverb = ctx.createConvolver();
+	reverb.buffer = plateImpulse(ctx);
+	const reverbGain = ctx.createGain();
+	reverbGain.gain.value = .45;
+	reverbIn.connect(reverb);
+	reverb.connect(reverbGain);
+	reverbGain.connect(master);
 	const tracks = {};
 	for (const id of TRACK_IDS) {
 		const gain = ctx.createGain();
@@ -886,62 +1006,98 @@ function createGraph(ctx) {
 		ctx,
 		master,
 		duck,
+		drive,
+		comp,
 		analyser,
+		reverbIn,
+		reverbGain,
 		tracks,
 		curves: /* @__PURE__ */ new Map(),
 		sources: []
 	};
 }
-function triggerKick(graph, time, track) {
+function triggerKick(graph, time, track, midi, room) {
 	const { ctx } = graph;
 	const dest = graph.tracks.kick;
-	const decay = .16 + track.decay * .42;
-	const punch = 150 + track.cutoff * 150;
-	const body = 42 + track.decay * 10;
+	const flavor = kickFlavor(track.voice, midi);
+	const heavy = midi === 35 || flavor === "tail";
+	const metal = flavor === "metal";
+	const decay = metal ? .07 + track.decay * .11 : heavy ? .3 + track.decay * .48 : .15 + track.decay * .3;
+	const punchHz = metal ? 230 + track.cutoff * 90 : 155 + track.cutoff * 130;
+	const bodyHz = metal ? 58 : Math.max(34, 40 + track.decay * 8);
 	const osc = ctx.createOscillator();
 	osc.type = "sine";
-	osc.frequency.setValueAtTime(punch, time);
-	osc.frequency.exponentialRampToValueAtTime(Math.max(30, body), time + .05);
+	const hit = metal ? .026 : .048;
+	osc.frequency.setValueAtTime(punchHz, time);
+	osc.frequency.exponentialRampToValueAtTime(Math.max(42, bodyHz * (metal ? 1.05 : 1.28)), time + hit);
+	if (!metal && decay > hit + .05) osc.frequency.exponentialRampToValueAtTime(bodyHz, time + Math.min(decay * .8, hit + .22));
+	const drive = shaper(graph, metal ? .72 + track.drive * .28 : .48 + track.drive * .5);
 	const gain = ctx.createGain();
-	const drive = shaper(graph, .2 + track.drive * .7);
-	adsr(gain.gain, time, decay, .95);
+	adsr(gain.gain, time, decay, metal ? .58 : heavy ? .76 : .82);
 	osc.connect(drive);
 	drive.connect(gain);
 	gain.connect(dest);
 	osc.start(time);
-	osc.stop(time + decay + .05);
-	const sub = ctx.createOscillator();
-	sub.type = "sine";
-	sub.frequency.setValueAtTime(Math.max(30, body), time);
-	const subGain = ctx.createGain();
-	adsr(subGain.gain, time, decay, .45);
-	sub.connect(subGain);
-	subGain.connect(dest);
-	sub.start(time);
-	sub.stop(time + decay + .05);
-	const clickLen = .01 + track.cutoff * .012;
-	const src = ctx.createBufferSource();
-	src.buffer = noise(ctx);
+	osc.stop(time + decay + .06);
 	const hp = ctx.createBiquadFilter();
 	hp.type = "highpass";
-	hp.frequency.value = 1400;
-	const click = ctx.createGain();
-	adsr(click.gain, time, clickLen, .22 + track.cutoff * .35);
-	src.connect(hp);
-	hp.connect(click);
-	click.connect(dest);
-	src.start(time);
-	src.stop(time + clickLen + .02);
-	arm(graph, osc, [
+	hp.frequency.value = metal ? 420 : 170;
+	const send = ctx.createGain();
+	const sendPeak = (metal ? .24 : heavy ? .7 : .22) * (.3 + room * .95);
+	adsr(send.gain, time, Math.min(.55, decay + (heavy ? .18 : .04)), sendPeak);
+	drive.connect(hp);
+	hp.connect(send);
+	send.connect(graph.reverbIn);
+	const nodes = [
 		osc,
 		drive,
 		gain,
-		sub,
-		subGain,
-		src,
 		hp,
-		click
-	]);
+		send
+	];
+	if (!metal) {
+		const sub = ctx.createOscillator();
+		sub.type = "sine";
+		sub.frequency.setValueAtTime(bodyHz, time);
+		const subGain = ctx.createGain();
+		adsr(subGain.gain, time, decay, heavy ? .34 : .4);
+		sub.connect(subGain);
+		subGain.connect(dest);
+		sub.start(time);
+		sub.stop(time + decay + .06);
+		nodes.push(sub, subGain);
+	}
+	const clickLen = metal ? .014 + track.cutoff * .01 : .008 + track.cutoff * .01;
+	const src = ctx.createBufferSource();
+	src.buffer = noise(ctx);
+	const clickHp = ctx.createBiquadFilter();
+	clickHp.type = "highpass";
+	clickHp.frequency.value = metal ? 2200 : 1500;
+	const click = ctx.createGain();
+	adsr(click.gain, time, clickLen, metal ? .42 : .2 + track.cutoff * .28);
+	src.connect(clickHp);
+	clickHp.connect(click);
+	click.connect(dest);
+	src.start(time);
+	src.stop(time + clickLen + .02);
+	nodes.push(src, clickHp, click);
+	if (heavy || metal) {
+		const grit = ctx.createBufferSource();
+		grit.buffer = noise(ctx);
+		const bp = ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.value = metal ? 1400 : 860;
+		bp.Q.value = metal ? 3.2 : 1.4;
+		const gritGain = ctx.createGain();
+		adsr(gritGain.gain, time, metal ? .08 : .16 + room * .22, (metal ? .16 : .22) * (.4 + room));
+		grit.connect(bp);
+		bp.connect(gritGain);
+		gritGain.connect(graph.reverbIn);
+		grit.start(time);
+		grit.stop(time + .4);
+		nodes.push(grit, bp, gritGain);
+	}
+	arm(graph, osc, nodes);
 }
 function triggerBass(graph, time, midi, dur, vel, glide, track) {
 	const { ctx } = graph;
@@ -999,11 +1155,96 @@ function triggerBass(graph, time, midi, dur, vel, glide, track) {
 		subGain
 	]);
 }
-function triggerTonal(graph, time, midi, dur, vel, glide, track, kind) {
-	const voice = kind === "lead" ? track.voice : "supersaw";
+function triggerRumble(graph, time, midi, dur, vel, track, room) {
+	const { ctx } = graph;
+	const dest = graph.tracks.bass;
+	const amp = Math.max(.045, Math.min(dur, .12));
+	const sub = ctx.createOscillator();
+	sub.type = "sine";
+	sub.frequency.setValueAtTime(Math.max(28, midiToFreq(midi - 12)), time);
+	const subGain = ctx.createGain();
+	adsr(subGain.gain, time, amp, .34 * vel);
+	sub.connect(subGain);
+	subGain.connect(dest);
+	sub.start(time);
+	sub.stop(time + amp + .04);
+	const saw = ctx.createOscillator();
+	saw.type = "sawtooth";
+	saw.frequency.setValueAtTime(Math.max(30, midiToFreq(midi)), time);
+	const lp = ctx.createBiquadFilter();
+	lp.type = "lowpass";
+	lp.frequency.value = 90 + track.cutoff * 520;
+	lp.Q.value = .7;
+	const drive = shaper(graph, .62 + track.drive * .38);
+	const gain = ctx.createGain();
+	adsr(gain.gain, time, amp, .28 * vel);
+	saw.connect(lp);
+	lp.connect(drive);
+	drive.connect(gain);
+	gain.connect(dest);
+	saw.start(time);
+	saw.stop(time + amp + .04);
+	const send = ctx.createGain();
+	adsr(send.gain, time, amp + .05, .05 * room * vel);
+	drive.connect(send);
+	send.connect(graph.reverbIn);
+	arm(graph, sub, [
+		sub,
+		subGain,
+		saw,
+		lp,
+		drive,
+		gain,
+		send
+	]);
+}
+function triggerAcidBass(graph, time, midi, dur, vel, glide, track) {
+	const { ctx } = graph;
+	const dest = graph.tracks.bass;
+	const amp = Math.max(.06, dur);
+	const osc = ctx.createOscillator();
+	osc.type = track.drive > .55 ? "square" : "sawtooth";
+	const glideT = glide === 0 ? 0 : .04 + track.decay * .08;
+	glideFreq(osc.frequency, time, midi + glide, midi, glideT);
+	const lp = ctx.createBiquadFilter();
+	lp.type = "lowpass";
+	lp.Q.value = 7 + track.cutoff * 8;
+	const startF = 900 + track.cutoff * 3400;
+	const endF = 140 + track.decay * 220;
+	envFreq(lp.frequency, time, amp, startF, endF);
+	const drive = shaper(graph, .35 + track.drive * .55);
+	const gain = ctx.createGain();
+	adsr(gain.gain, time, amp, .3 * vel);
+	osc.connect(lp);
+	lp.connect(drive);
+	drive.connect(gain);
+	gain.connect(dest);
+	osc.start(time);
+	osc.stop(time + amp + .05);
+	arm(graph, osc, [
+		osc,
+		lp,
+		drive,
+		gain
+	]);
+}
+function triggerTonal(graph, time, midi, dur, vel, glide, track, kind, room) {
+	const voice = tonalVoice(track.voice);
 	const ampLen = Math.max(.05, dur * (.28 + track.decay * .72));
 	if (voice === "screech") {
-		triggerScreech(graph, time, midi, ampLen, vel, glide, track, kind);
+		triggerScreech(graph, time, midi, ampLen, vel, glide, track, kind, room);
+		return;
+	}
+	if (voice === "industrial") {
+		triggerIndustrial(graph, time, midi, ampLen, vel, glide, track, kind, room);
+		return;
+	}
+	if (voice === "acid") {
+		triggerAcidTone(graph, time, midi, ampLen, vel, glide, track, kind);
+		return;
+	}
+	if (voice === "fm") {
+		triggerFm(graph, time, midi, ampLen, vel, glide, track, kind, room);
 		return;
 	}
 	const { ctx } = graph;
@@ -1037,23 +1278,28 @@ function triggerTonal(graph, time, midi, dur, vel, glide, track, kind) {
 	envFreq(lp.frequency, time, ampLen, cutoff, pluck ? Math.max(240, cutoff * .22) : Math.max(280, cutoff * .45));
 	const drive = shaper(graph, (pluck ? .05 : .12) + track.drive * (pluck ? .25 : .55));
 	const gain = ctx.createGain();
-	const peak = (pluck ? .28 : kind === "chord" ? .16 : .22) * vel;
+	const peak = (pluck ? .28 : kind === "chord" ? .15 : .2) * vel;
 	adsr(gain.gain, time, ampLen, peak);
 	mix.connect(hp);
 	hp.connect(lp);
 	lp.connect(drive);
 	drive.connect(gain);
 	gain.connect(dest);
+	const send = ctx.createGain();
+	adsr(send.gain, time, ampLen, (pluck ? .04 : .1) * room * vel);
+	drive.connect(send);
+	send.connect(graph.reverbIn);
 	arm(graph, oscs[0], [
 		...oscs,
 		mix,
 		hp,
 		lp,
 		drive,
-		gain
+		gain,
+		send
 	]);
 }
-function triggerScreech(graph, time, midi, dur, vel, glide, track, kind) {
+function triggerScreech(graph, time, midi, dur, vel, glide, track, kind, room) {
 	const { ctx } = graph;
 	const dest = graph.tracks[kind];
 	const oscs = [];
@@ -1076,17 +1322,164 @@ function triggerScreech(graph, time, midi, dur, vel, glide, track, kind) {
 	envFreq(bp.frequency, time, dur, startF, peakF);
 	const drive = shaper(graph, .55 + track.drive * .45);
 	const gain = ctx.createGain();
-	adsr(gain.gain, time, dur, .26 * vel);
+	adsr(gain.gain, time, dur, .24 * vel);
 	mix.connect(bp);
 	bp.connect(drive);
 	drive.connect(gain);
 	gain.connect(dest);
+	const send = ctx.createGain();
+	adsr(send.gain, time, dur, .16 * room * vel);
+	drive.connect(send);
+	send.connect(graph.reverbIn);
 	arm(graph, oscs[0], [
 		...oscs,
 		mix,
 		bp,
 		drive,
+		gain,
+		send
+	]);
+}
+function triggerIndustrial(graph, time, midi, dur, vel, glide, track, kind, room) {
+	const { ctx } = graph;
+	const dest = graph.tracks[kind];
+	const carrier = ctx.createOscillator();
+	carrier.type = "sawtooth";
+	const glideSec = glide === 0 ? 0 : .05;
+	glideFreq(carrier.frequency, time, midi + glide, midi, glideSec);
+	const ratio = 1.99 + track.cutoff * 1.35;
+	const mod = ctx.createOscillator();
+	mod.type = "sine";
+	const from = Math.max(1, midiToFreq(midi + glide) * ratio);
+	const to = Math.max(1, midiToFreq(midi) * ratio);
+	mod.frequency.setValueAtTime(from, time);
+	if (Math.abs(from - to) > 1) mod.frequency.exponentialRampToValueAtTime(to, time + Math.max(.02, glideSec));
+	const modDepth = ctx.createGain();
+	const depth = 30 + track.drive * 260;
+	modDepth.gain.setValueAtTime(depth, time);
+	modDepth.gain.exponentialRampToValueAtTime(Math.max(8, depth * .22), time + dur);
+	mod.connect(modDepth);
+	modDepth.connect(carrier.frequency);
+	const bp = ctx.createBiquadFilter();
+	bp.type = "bandpass";
+	bp.Q.value = 4 + track.cutoff * 4;
+	envFreq(bp.frequency, time, dur, 420 + track.cutoff * 400, 1400 + track.cutoff * 2200);
+	const drive = shaper(graph, .7 + track.drive * .3);
+	const gain = ctx.createGain();
+	adsr(gain.gain, time, dur, (kind === "chord" ? .11 : .16) * vel);
+	carrier.connect(bp);
+	bp.connect(drive);
+	drive.connect(gain);
+	gain.connect(dest);
+	const src = ctx.createBufferSource();
+	src.buffer = noise(ctx);
+	const noiseBp = ctx.createBiquadFilter();
+	noiseBp.type = "bandpass";
+	noiseBp.frequency.value = 900 + track.cutoff * 1600;
+	noiseBp.Q.value = 2.5;
+	const noiseGain = ctx.createGain();
+	adsr(noiseGain.gain, time, Math.min(dur, .12), .08 * vel);
+	src.connect(noiseBp);
+	noiseBp.connect(noiseGain);
+	noiseGain.connect(drive);
+	const send = ctx.createGain();
+	adsr(send.gain, time, dur + .05, .2 * room * vel);
+	drive.connect(send);
+	send.connect(graph.reverbIn);
+	carrier.start(time);
+	mod.start(time);
+	src.start(time);
+	const end = time + dur + .05;
+	carrier.stop(end);
+	mod.stop(end);
+	src.stop(end);
+	arm(graph, carrier, [
+		carrier,
+		mod,
+		modDepth,
+		bp,
+		drive,
+		gain,
+		src,
+		noiseBp,
+		noiseGain,
+		send
+	]);
+}
+function triggerAcidTone(graph, time, midi, dur, vel, glide, track, kind) {
+	const { ctx } = graph;
+	const dest = graph.tracks[kind];
+	const osc = ctx.createOscillator();
+	osc.type = "sawtooth";
+	glideFreq(osc.frequency, time, midi + glide, midi, glide === 0 ? 0 : .05);
+	const lp = ctx.createBiquadFilter();
+	lp.type = "lowpass";
+	lp.Q.value = 8 + track.cutoff * 7;
+	envFreq(lp.frequency, time, dur, 700 + track.cutoff * 3600, 180 + track.decay * 260);
+	const drive = shaper(graph, .4 + track.drive * .5);
+	const gain = ctx.createGain();
+	adsr(gain.gain, time, dur, (kind === "chord" ? .1 : .16) * vel);
+	osc.connect(lp);
+	lp.connect(drive);
+	drive.connect(gain);
+	gain.connect(dest);
+	osc.start(time);
+	osc.stop(time + dur + .04);
+	arm(graph, osc, [
+		osc,
+		lp,
+		drive,
 		gain
+	]);
+}
+function triggerFm(graph, time, midi, dur, vel, glide, track, kind, room) {
+	const { ctx } = graph;
+	const dest = graph.tracks[kind];
+	const carrier = ctx.createOscillator();
+	carrier.type = "sine";
+	const glideSec = glide === 0 ? 0 : .06;
+	glideFreq(carrier.frequency, time, midi + glide, midi, glideSec);
+	const mod = ctx.createOscillator();
+	mod.type = "sine";
+	const ratio = track.cutoff > .55 ? 3.01 : 1.5;
+	const from = Math.max(1, midiToFreq(midi + glide) * ratio);
+	const to = Math.max(1, midiToFreq(midi) * ratio);
+	mod.frequency.setValueAtTime(from, time);
+	if (Math.abs(from - to) > 1) mod.frequency.exponentialRampToValueAtTime(to, time + Math.max(.02, glideSec));
+	const depthNode = ctx.createGain();
+	const depth = 80 + track.drive * 520;
+	depthNode.gain.setValueAtTime(depth, time);
+	depthNode.gain.exponentialRampToValueAtTime(20, time + dur);
+	mod.connect(depthNode);
+	depthNode.connect(carrier.frequency);
+	const bp = ctx.createBiquadFilter();
+	bp.type = "bandpass";
+	bp.Q.value = 3.5;
+	bp.frequency.value = 900 + track.cutoff * 1800;
+	const drive = shaper(graph, .45 + track.drive * .5);
+	const gain = ctx.createGain();
+	adsr(gain.gain, time, dur, (kind === "chord" ? .12 : .18) * vel);
+	carrier.connect(bp);
+	bp.connect(drive);
+	drive.connect(gain);
+	gain.connect(dest);
+	const send = ctx.createGain();
+	adsr(send.gain, time, dur, .14 * room * vel);
+	drive.connect(send);
+	send.connect(graph.reverbIn);
+	carrier.start(time);
+	mod.start(time);
+	const end = time + dur + .04;
+	carrier.stop(end);
+	mod.stop(end);
+	arm(graph, carrier, [
+		carrier,
+		mod,
+		depthNode,
+		bp,
+		drive,
+		gain,
+		send
 	]);
 }
 function triggerHat(graph, time, open, vel, track) {
@@ -1116,7 +1509,7 @@ function triggerHat(graph, time, open, vel, track) {
 		gain
 	]);
 }
-function triggerClap(graph, time, vel, track) {
+function triggerClap(graph, time, vel, track, room) {
 	const { ctx } = graph;
 	const bursts = [
 		0,
@@ -1125,19 +1518,26 @@ function triggerClap(graph, time, vel, track) {
 	];
 	const nodes = [];
 	let first = null;
-	const dur = .12 + track.decay * .14;
+	const dur = .1 + track.decay * .12;
 	for (const offset of bursts) {
 		const src = ctx.createBufferSource();
 		src.buffer = noise(ctx);
 		const bp = ctx.createBiquadFilter();
 		bp.type = "bandpass";
-		bp.frequency.value = 1100 + track.cutoff * 900;
-		bp.Q.value = .8;
+		bp.frequency.value = 1e3 + track.cutoff * 1400;
+		bp.Q.value = .9;
 		const gain = ctx.createGain();
-		adsr(gain.gain, time + offset, offset === bursts[2] ? dur : .03, .34 * vel);
+		adsr(gain.gain, time + offset, offset === bursts[2] ? dur : .028, .32 * vel);
 		src.connect(bp);
 		bp.connect(gain);
 		gain.connect(graph.tracks.clap);
+		if (offset === bursts[2]) {
+			const send = ctx.createGain();
+			adsr(send.gain, time + offset, dur, .22 * room * vel);
+			bp.connect(send);
+			send.connect(graph.reverbIn);
+			nodes.push(send);
+		}
 		src.start(time + offset);
 		src.stop(time + offset + dur + .02);
 		if (!first) first = src;
@@ -1145,29 +1545,33 @@ function triggerClap(graph, time, vel, track) {
 	}
 	if (first) arm(graph, first, nodes);
 }
-function triggerRiser(graph, time, dur) {
+function triggerRiser(graph, time, dur, room) {
 	const { ctx } = graph;
 	const osc = ctx.createOscillator();
 	osc.type = "sawtooth";
-	osc.frequency.setValueAtTime(110, time);
-	osc.frequency.exponentialRampToValueAtTime(880, time + dur);
+	osc.frequency.setValueAtTime(90, time);
+	osc.frequency.exponentialRampToValueAtTime(1400, time + dur);
 	const src = ctx.createBufferSource();
 	src.buffer = noise(ctx);
 	const bp = ctx.createBiquadFilter();
 	bp.type = "bandpass";
-	bp.Q.value = 4;
-	bp.frequency.setValueAtTime(200, time);
-	bp.frequency.exponentialRampToValueAtTime(4200, time + dur);
-	const drive = shaper(graph, .7);
+	bp.Q.value = 5;
+	bp.frequency.setValueAtTime(180, time);
+	bp.frequency.exponentialRampToValueAtTime(5200, time + dur);
+	const drive = shaper(graph, .82);
 	const gain = ctx.createGain();
 	gain.gain.setValueAtTime(0, time);
-	gain.gain.linearRampToValueAtTime(.22, time + dur * .85);
+	gain.gain.linearRampToValueAtTime(.2, time + dur * .88);
 	gain.gain.linearRampToValueAtTime(0, time + dur);
+	const send = ctx.createGain();
+	send.gain.value = .4 + room * .55;
 	osc.connect(drive);
 	src.connect(bp);
 	bp.connect(drive);
 	drive.connect(gain);
 	gain.connect(graph.master);
+	gain.connect(send);
+	send.connect(graph.reverbIn);
 	osc.start(time);
 	src.start(time);
 	const end = time + dur + .02;
@@ -1178,7 +1582,87 @@ function triggerRiser(graph, time, dur) {
 		src,
 		bp,
 		drive,
-		gain
+		gain,
+		send
+	]);
+}
+function triggerSwell(graph, time, dur, room) {
+	const { ctx } = graph;
+	const src = ctx.createBufferSource();
+	src.buffer = noise(ctx);
+	const bp = ctx.createBiquadFilter();
+	bp.type = "bandpass";
+	bp.Q.value = 2.6;
+	const span = Math.max(.14, dur);
+	bp.frequency.setValueAtTime(260, time);
+	bp.frequency.exponentialRampToValueAtTime(3800, time + span);
+	const drive = shaper(graph, .7);
+	const gain = ctx.createGain();
+	gain.gain.setValueAtTime(.001, time);
+	gain.gain.exponentialRampToValueAtTime(.14 + room * .14, time + span * .9);
+	gain.gain.linearRampToValueAtTime(1e-4, time + span);
+	const wet = ctx.createGain();
+	wet.gain.value = .9;
+	const dry = ctx.createGain();
+	dry.gain.value = .18;
+	src.connect(bp);
+	bp.connect(drive);
+	drive.connect(gain);
+	gain.connect(wet);
+	wet.connect(graph.reverbIn);
+	gain.connect(dry);
+	dry.connect(graph.tracks.kick);
+	src.start(time);
+	src.stop(time + span + .03);
+	arm(graph, src, [
+		src,
+		bp,
+		drive,
+		gain,
+		wet,
+		dry
+	]);
+}
+function triggerImpact(graph, time, room) {
+	const { ctx } = graph;
+	const src = ctx.createBufferSource();
+	src.buffer = noise(ctx);
+	const bp = ctx.createBiquadFilter();
+	bp.type = "bandpass";
+	bp.Q.value = 1.2;
+	bp.frequency.setValueAtTime(1600, time);
+	bp.frequency.exponentialRampToValueAtTime(180, time + .22);
+	const drive = shaper(graph, .75);
+	const gain = ctx.createGain();
+	adsr(gain.gain, time, .2, .16 + room * .08);
+	src.connect(bp);
+	bp.connect(drive);
+	drive.connect(gain);
+	gain.connect(graph.tracks.kick);
+	const send = ctx.createGain();
+	adsr(send.gain, time, .45, .35 + room * .3);
+	drive.connect(send);
+	send.connect(graph.reverbIn);
+	const sub = ctx.createOscillator();
+	sub.type = "sine";
+	sub.frequency.setValueAtTime(92, time);
+	sub.frequency.exponentialRampToValueAtTime(36, time + .16);
+	const subGain = ctx.createGain();
+	adsr(subGain.gain, time, .22, .4);
+	sub.connect(subGain);
+	subGain.connect(graph.tracks.kick);
+	src.start(time);
+	sub.start(time);
+	src.stop(time + .28);
+	sub.stop(time + .26);
+	arm(graph, src, [
+		src,
+		bp,
+		drive,
+		gain,
+		send,
+		sub,
+		subGain
 	]);
 }
 function glideFreq(param, time, fromMidi, toMidi, glideSec) {
@@ -1229,14 +1713,80 @@ function distortionCurve(amount) {
 	}
 	return curve;
 }
-function softClip() {
+function softClip(amount = 1.35) {
 	const n = 1024;
 	const curve = new Float32Array(n);
 	for (let i = 0; i < n; i += 1) {
 		const x = i / 1023 * 2 - 1;
-		curve[i] = Math.tanh(x * 1.35);
+		curve[i] = Math.tanh(x * amount);
 	}
 	return curve;
+}
+function plateImpulse(ctx) {
+	const cached = plateCache.get(ctx);
+	if (cached) return cached;
+	const rate = ctx.sampleRate;
+	const len = Math.floor(rate * 1.15);
+	const buffer = ctx.createBuffer(2, len, rate);
+	const early = [
+		.007,
+		.013,
+		.019,
+		.029,
+		.041,
+		.057
+	];
+	for (let ch = 0; ch < 2; ch += 1) {
+		const data = buffer.getChannelData(ch);
+		for (let e = 0; e < early.length; e += 1) {
+			const i = Math.floor(early[e] * rate) + ch * 11;
+			if (i < len) data[i] += (ch === 0 ? .55 : -.48) * (.45 + e * .06);
+		}
+		let low = 0;
+		for (let i = 0; i < len; i += 1) {
+			const t = i / rate;
+			const env = Math.exp(-3.1 * t) * (1 - Math.exp(-90 * t));
+			const n = Math.random() * 2 - 1;
+			const coeff = Math.max(.05, .55 * Math.exp(-1.6 * t));
+			low += (n - low) * coeff;
+			const flutter = Math.sin(2 * Math.PI * (210 + ch * 37) * t) * Math.exp(-8 * t) * .18;
+			data[i] += (low + flutter) * env * .62;
+		}
+		let peak = 1e-4;
+		for (let i = 0; i < len; i += 1) peak = Math.max(peak, Math.abs(data[i]));
+		const gain = .85 / peak;
+		for (let i = 0; i < len; i += 1) data[i] *= gain;
+	}
+	plateCache.set(ctx, buffer);
+	return buffer;
+}
+function sidechain(graph, time, grit) {
+	const amount = clamp01(grit);
+	const depth = Math.max(.05, .2 - amount * .14);
+	const recover = Math.max(.045, .105 - amount * .04);
+	const ctx = graph.ctx;
+	const duckAt = ctx instanceof AudioContext ? Math.max(time, ctx.currentTime) : time;
+	try {
+		graph.duck.gain.setValueAtTime(depth, duckAt);
+		graph.duck.gain.linearRampToValueAtTime(1, duckAt + recover);
+	} catch {
+		const now = ctx.currentTime;
+		graph.duck.gain.cancelScheduledValues(now);
+		graph.duck.gain.setValueAtTime(1, now);
+	}
+}
+function kickFlavor(voice, midi) {
+	if (midi === 37 || voice === "metal") return "metal";
+	if (voice === "tail") return "tail";
+	return "punch";
+}
+function tonalVoice(voice) {
+	if (voice === "screech" || voice === "pluck" || voice === "industrial" || voice === "acid" || voice === "fm") return voice;
+	return "supersaw";
+}
+function clamp01(n) {
+	if (!Number.isFinite(n)) return 0;
+	return Math.min(1, Math.max(0, n));
 }
 function noise(ctx) {
 	let buffer = noiseCache.get(ctx);
@@ -1441,6 +1991,20 @@ var HS = {
 	lead: "seq",
 	hat: "eighth",
 	clap: "back"
+};
+var GROUP_MIX = {
+	cancion: {
+		room: .12,
+		grit: .1
+	},
+	hardstyle: {
+		room: .52,
+		grit: .66
+	},
+	techno: {
+		room: .3,
+		grit: .84
+	}
 };
 var PRESETS = [
 	{
@@ -1831,6 +2395,201 @@ var PRESETS = [
 			bass: "octave"
 		},
 		leadVoice: "screech"
+	},
+	{
+		id: "hs-drop",
+		group: "hardstyle",
+		name: "Drop con sala",
+		blurb: "Hueco, swell y kick con cola. El golpe entra en el uno.",
+		scale: "minor",
+		bpm: 150,
+		steps: [
+			{
+				degree: 0,
+				beats: 4
+			},
+			{
+				degree: 5,
+				beats: 4
+			},
+			{
+				degree: 6,
+				beats: 4
+			},
+			{
+				degree: 0,
+				beats: 4
+			}
+		],
+		patterns: {
+			...HS,
+			kick: "drop",
+			chord: "offbeat",
+			lead: "stab"
+		},
+		leadVoice: "screech",
+		voices: {
+			kick: "tail",
+			chord: "supersaw",
+			bass: "supersaw"
+		},
+		room: .78,
+		grit: .74
+	},
+	{
+		id: "hs-tail",
+		group: "hardstyle",
+		name: "Kick largo",
+		blurb: "4/4 con reverberación sucia en cada bombo.",
+		scale: "harmonic",
+		bpm: 152,
+		steps: [
+			{
+				degree: 0,
+				beats: 4
+			},
+			{
+				degree: 5,
+				beats: 4
+			},
+			{
+				degree: 3,
+				beats: 4
+			},
+			{
+				degree: 6,
+				beats: 4
+			}
+		],
+		patterns: {
+			...HS,
+			kick: "four",
+			lead: "stab",
+			hat: "offbeat"
+		},
+		leadVoice: "screech",
+		voices: { kick: "tail" },
+		room: .86,
+		grit: .68
+	},
+	{
+		id: "ht-rumble",
+		group: "techno",
+		name: "Rumble industrial",
+		blurb: "Kick metálico, bajo en 16avos y stabs de chapa.",
+		scale: "phrygian",
+		bpm: 146,
+		steps: [{
+			degree: 0,
+			beats: 8
+		}, {
+			degree: 1,
+			beats: 8
+		}],
+		patterns: {
+			kick: "four",
+			bass: "rumble",
+			chord: "offbeat",
+			lead: "stab",
+			hat: "roll",
+			clap: "push"
+		},
+		voices: {
+			kick: "metal",
+			bass: "rumble",
+			chord: "industrial",
+			lead: "industrial"
+		},
+		room: .36,
+		grit: .9
+	},
+	{
+		id: "ht-acid",
+		group: "techno",
+		name: "Ácido de nave",
+		blurb: "Línea resonante, FM arriba y hats en roll.",
+		scale: "minor",
+		bpm: 142,
+		steps: [
+			{
+				degree: 0,
+				beats: 4
+			},
+			{
+				degree: 0,
+				beats: 4
+			},
+			{
+				degree: 3,
+				beats: 4
+			},
+			{
+				degree: 5,
+				beats: 4
+			}
+		],
+		patterns: {
+			kick: "stutter",
+			bass: "acid",
+			chord: "stab",
+			lead: "seq",
+			hat: "roll",
+			clap: "off"
+		},
+		voices: {
+			kick: "metal",
+			bass: "acid",
+			chord: "acid",
+			lead: "fm"
+		},
+		room: .28,
+		grit: .82
+	},
+	{
+		id: "ht-warehouse",
+		group: "techno",
+		name: "Warehouse",
+		blurb: "Hard techno seco. Distorsión al límite, poca sala.",
+		scale: "minor",
+		bpm: 150,
+		steps: [
+			{
+				degree: 0,
+				beats: 4,
+				quality: "5"
+			},
+			{
+				degree: 1,
+				beats: 4,
+				quality: "5"
+			},
+			{
+				degree: 0,
+				beats: 4,
+				quality: "5"
+			},
+			{
+				degree: 6,
+				beats: 4,
+				quality: "5"
+			}
+		],
+		patterns: {
+			kick: "stutter",
+			bass: "rumble",
+			chord: "gate",
+			lead: "stab",
+			hat: "sixteenth",
+			clap: "push"
+		},
+		voices: {
+			kick: "metal",
+			bass: "rumble",
+			chord: "industrial",
+			lead: "fm"
+		},
+		room: .16,
+		grit: .94
 	}
 ];
 function applyPreset(project, preset) {
@@ -1850,17 +2609,27 @@ function applyPreset(project, preset) {
 			pattern
 		};
 	}
+	if (preset.voices) for (const id of Object.keys(preset.voices)) {
+		const voice = preset.voices[id];
+		if (voice) tracks[id] = {
+			...tracks[id],
+			voice
+		};
+	}
 	if (preset.leadVoice) tracks.lead = {
 		...tracks.lead,
 		voice: preset.leadVoice
 	};
+	const mix = GROUP_MIX[preset.group];
 	return {
 		...project,
 		scale: preset.scale,
 		bpm: preset.bpm ?? project.bpm,
 		steps,
 		tracks,
-		soloStepId: null
+		soloStepId: null,
+		room: preset.room ?? mix.room,
+		grit: preset.grit ?? mix.grit
 	};
 }
 function surpriseSteps(project, count = 4) {
@@ -1953,6 +2722,14 @@ var useDaw = create()(persist((set, get) => {
 		setMaster: (master) => get().patch((p) => ({
 			...p,
 			master
+		})),
+		setRoom: (room) => get().patch((p) => ({
+			...p,
+			room: Math.min(1, Math.max(0, room))
+		})),
+		setGrit: (grit) => get().patch((p) => ({
+			...p,
+			grit: Math.min(1, Math.max(0, grit))
 		})),
 		setBassOctave: (octave) => get().commit((p) => ({
 			...p,
@@ -2158,7 +2935,7 @@ var useDaw = create()(persist((set, get) => {
 var TRACK_META = {
 	kick: {
 		label: "Bombo",
-		hint: "Kick con pitch que cae y un click arriba. El cuerpo del hardstyle.",
+		hint: "Hardstyle con pitch, drop con cola en la sala, o industrial corto.",
 		knobs: [
 			{
 				key: "drive",
@@ -2175,8 +2952,8 @@ var TRACK_META = {
 		]
 	},
 	bass: {
-		label: "Reverse bass",
-		hint: "El bajo entra en el contratiempo y cae una octava.",
+		label: "Bajo",
+		hint: "Reverse que cae, rumble en 16avos o línea ácida.",
 		knobs: [
 			{
 				key: "drive",
@@ -2194,7 +2971,7 @@ var TRACK_META = {
 	},
 	chord: {
 		label: "Acordes",
-		hint: "Supersaw de la progresión. En offbeat deja el downbeat al kick.",
+		hint: "Supersaw, stab industrial, ácido o screech. El offbeat deja el uno al kick.",
 		knobs: [
 			{
 				key: "drive",
@@ -2212,7 +2989,7 @@ var TRACK_META = {
 	},
 	lead: {
 		label: "Lead",
-		hint: "Supersaw, screech o pluck. La secuencia se pinta por grados de la escala.",
+		hint: "Supersaw, screech, industrial, ácido o FM. La secuencia sigue la escala.",
 		knobs: [
 			{
 				key: "drive",
@@ -2272,6 +3049,14 @@ var PATTERN_OPTIONS = {
 			label: "4/4"
 		},
 		{
+			id: "drop",
+			label: "Drop"
+		},
+		{
+			id: "stutter",
+			label: "Stutter"
+		},
+		{
 			id: "half",
 			label: "Medio"
 		},
@@ -2292,6 +3077,14 @@ var PATTERN_OPTIONS = {
 		{
 			id: "reverse",
 			label: "Reverse"
+		},
+		{
+			id: "rumble",
+			label: "Rumble"
+		},
+		{
+			id: "acid",
+			label: "Ácido"
 		},
 		{
 			id: "offbeat",
@@ -2380,6 +3173,10 @@ var PATTERN_OPTIONS = {
 			label: "16vos"
 		},
 		{
+			id: "roll",
+			label: "Roll"
+		},
+		{
 			id: "offbeat",
 			label: "&"
 		},
@@ -2388,13 +3185,100 @@ var PATTERN_OPTIONS = {
 			label: "Off"
 		}
 	],
-	clap: [{
-		id: "back",
-		label: "2 y 4"
-	}, {
-		id: "off",
-		label: "Off"
-	}]
+	clap: [
+		{
+			id: "back",
+			label: "2 y 4"
+		},
+		{
+			id: "push",
+			label: "Industrial"
+		},
+		{
+			id: "off",
+			label: "Off"
+		}
+	]
+};
+var VOICE_OPTIONS = {
+	kick: [
+		{
+			id: "punch",
+			label: "Hardstyle"
+		},
+		{
+			id: "tail",
+			label: "Drop + sala"
+		},
+		{
+			id: "metal",
+			label: "Industrial"
+		}
+	],
+	bass: [
+		{
+			id: "supersaw",
+			label: "Reverse"
+		},
+		{
+			id: "rumble",
+			label: "Rumble"
+		},
+		{
+			id: "acid",
+			label: "Ácido"
+		}
+	],
+	chord: [
+		{
+			id: "supersaw",
+			label: "Supersaw"
+		},
+		{
+			id: "industrial",
+			label: "Industrial"
+		},
+		{
+			id: "acid",
+			label: "Ácido"
+		},
+		{
+			id: "screech",
+			label: "Screech"
+		},
+		{
+			id: "fm",
+			label: "FM"
+		}
+	],
+	lead: [
+		{
+			id: "supersaw",
+			label: "Supersaw"
+		},
+		{
+			id: "screech",
+			label: "Screech"
+		},
+		{
+			id: "industrial",
+			label: "Industrial"
+		},
+		{
+			id: "acid",
+			label: "Ácido"
+		},
+		{
+			id: "fm",
+			label: "FM"
+		},
+		{
+			id: "pluck",
+			label: "Pluck"
+		}
+	],
+	hat: [],
+	clap: []
 };
 function useProject() {
 	return normalizeProject(useDaw((s) => s.projects.find((p) => p.id === s.activeId) ?? s.projects[0]));
@@ -2575,7 +3459,7 @@ function Header({ project }) {
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "text-sm text-muted",
-					children: "Progresiones, reverse bass y export"
+					children: "Kicks, drops y hard techno"
 				})] })]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -2921,15 +3805,23 @@ function Editor({ project }) {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Panel, {
 				title: "Presets",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresetGroup, {
-					title: "Canción",
-					group: "cancion",
-					onPick: applyPresetId
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresetGroup, {
-					title: "Hardstyle",
-					group: "hardstyle",
-					onPick: applyPresetId
-				})]
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresetGroup, {
+						title: "Canción",
+						group: "cancion",
+						onPick: applyPresetId
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresetGroup, {
+						title: "Hardstyle",
+						group: "hardstyle",
+						onPick: applyPresetId
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresetGroup, {
+						title: "Hard techno",
+						group: "techno",
+						onPick: applyPresetId
+					})
+				]
 			})
 		]
 	});
@@ -3024,6 +3916,20 @@ function Patterns({ project }) {
 						children: option.label
 					}, option.id))
 				}),
+				VOICE_OPTIONS[id].length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "mb-2 text-xs text-muted",
+						children: "Sintetizador"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex flex-wrap gap-1",
+						children: VOICE_OPTIONS[id].map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Choice, {
+							active: project.tracks[id].voice === option.id,
+							onClick: () => setTrack(id, { voice: option.id }),
+							children: option.label
+						}, option.id))
+					})]
+				}),
 				id === "bass" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "mt-3",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -3075,15 +3981,11 @@ function LeadPanel({ project, playIndex }) {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "mb-3 flex flex-wrap gap-1",
-				children: [
-					["supersaw", "Supersaw"],
-					["screech", "Screech"],
-					["pluck", "Pluck"]
-				].map(([id, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Choice, {
-					active: voice === id,
-					onClick: () => setTrack("lead", { voice: id }),
-					children: label
-				}, id))
+				children: VOICE_OPTIONS.lead.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Choice, {
+					active: voice === option.id,
+					onClick: () => setTrack("lead", { voice: option.id }),
+					children: option.label
+				}, option.id))
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "mb-2 text-xs text-muted",
@@ -3136,6 +4038,8 @@ function Mixer({ project }) {
 	const [focus, setFocus] = (0, import_react.useState)("bass");
 	const setTrack = useDaw((s) => s.setTrack);
 	const setMaster = useDaw((s) => s.setMaster);
+	const setRoom = useDaw((s) => s.setRoom);
+	const setGrit = useDaw((s) => s.setGrit);
 	const track = project.tracks[focus];
 	const meta = TRACK_META[focus];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Panel, {
@@ -3149,6 +4053,28 @@ function Mixer({ project }) {
 				value: project.master,
 				display: `${Math.round(project.master * 100)}%`,
 				onChange: setMaster
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Slider, {
+				label: "Sala",
+				min: 0,
+				max: 1,
+				step: .01,
+				value: project.room,
+				display: `${Math.round(project.room * 100)}`,
+				onChange: setRoom
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Slider, {
+				label: "Agresividad",
+				min: 0,
+				max: 1,
+				step: .01,
+				value: project.grit,
+				display: `${Math.round(project.grit * 100)}`,
+				onChange: setGrit
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "mb-1 text-sm text-muted",
+				children: "La sala alarga kicks y drops. La agresividad aprieta el sidechain y la distorsión de la mezcla."
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "mt-2 grid grid-cols-2 gap-2",
@@ -3238,7 +4164,7 @@ function ExportPanel({ project }) {
 					Number.isInteger(bars) ? bars : bars.toFixed(2),
 					" compases por vuelta, ",
 					beats,
-					" tiempos. El render usa el mismo kit que estás escuchando, con el reverse bass y los screeches incluidos."
+					" tiempos. El WAV incluye el kick, la sala, los drops y los sintes que estás oyendo."
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -3340,6 +4266,13 @@ function TransportBar() {
 					onClick: () => setLoop(!project.loop),
 					className: cn("inline-flex size-11 items-center justify-center rounded-lg border", project.loop ? "border-transparent bg-honey text-ink" : "border-line bg-raised text-fg"),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Repeat, { className: "size-4" })
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					"aria-label": "Disparar drop",
+					onClick: () => void playDrop(),
+					className: "inline-flex h-11 items-center rounded-lg border border-line bg-raised px-3 font-mono text-xs font-semibold tracking-wide text-honey",
+					children: "Drop"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",

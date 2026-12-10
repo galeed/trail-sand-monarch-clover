@@ -1,4 +1,4 @@
-import type { ChordStep, LeadStep, Project, TrackId, TrackState } from "@/lib/music/types";
+import type { ChordStep, LeadStep, LeadVoice, Project, TrackId, TrackState } from "@/lib/music/types";
 import { TRACK_IDS } from "@/lib/music/types";
 import {
   degreeRoot,
@@ -47,20 +47,20 @@ function track(
 
 export function hardstyleTracks(): Record<TrackId, TrackState> {
   return {
-    kick: track("four", 0.9, 0.62, 0.5, 0.58),
-    bass: track("reverse", 0.78, 0.4, 0.74, 0.34),
-    chord: track("offbeat", 0.58, 0.56, 0.32, 0.7),
-    lead: track("seq", 0.46, 0.62, 0.34, 0.42, "supersaw"),
-    hat: track("eighth", 0.34, 0.72, 0.08, 0.32),
-    clap: track("back", 0.5, 0.48, 0.18, 0.4),
+    kick: track("four", 0.96, 0.72, 0.82, 0.62, "punch"),
+    bass: track("reverse", 0.74, 0.48, 0.86, 0.3, "supersaw"),
+    chord: track("offbeat", 0.52, 0.64, 0.55, 0.48, "supersaw"),
+    lead: track("stab", 0.44, 0.74, 0.62, 0.36, "screech"),
+    hat: track("eighth", 0.32, 0.78, 0.16, 0.28),
+    clap: track("back", 0.46, 0.55, 0.28, 0.36),
   };
 }
 
 export function songTracks(): Record<TrackId, TrackState> {
   return {
-    kick: track("half", 0.7, 0.4, 0.22, 0.45),
-    bass: track("sustain", 0.62, 0.28, 0.12, 0.5),
-    chord: track("strum", 0.7, 0.48, 0.08, 0.72),
+    kick: track("half", 0.66, 0.4, 0.22, 0.45, "punch"),
+    bass: track("sustain", 0.62, 0.28, 0.12, 0.5, "supersaw"),
+    chord: track("strum", 0.7, 0.48, 0.08, 0.72, "supersaw"),
     lead: track("arp", 0.42, 0.58, 0.05, 0.55, "pluck"),
     hat: track("eighth", 0.22, 0.6, 0.02, 0.3),
     clap: track("off", 0.4, 0.5, 0.1, 0.4),
@@ -98,7 +98,9 @@ export function factoryProject(): Project {
     root,
     scale,
     loop: true,
-    master: 0.82,
+    master: 0.74,
+    room: 0.58,
+    grit: 0.7,
     bassOctave: 2,
     steps: [0, 5, 6, 0].map((degree) => makeStep(degree, root, scale, 4)),
     tracks: hardstyleTracks(),
@@ -118,6 +120,8 @@ export function blankProject(): Project {
     scale,
     loop: true,
     master: 0.82,
+    room: 0.12,
+    grit: 0.1,
     bassOctave: 2,
     steps: [0, 4, 5, 3].map((degree) => makeStep(degree, root, scale, 4)),
     tracks: songTracks(),
@@ -131,7 +135,7 @@ export function normalizeProject(input: Partial<Project> | undefined): Project {
   if (!input) return base;
   const tracks = { ...base.tracks };
   for (const id of TRACK_IDS) {
-    tracks[id] = { ...base.tracks[id], ...input.tracks?.[id] };
+    tracks[id] = sanitizeTrack(id, { ...base.tracks[id], ...input.tracks?.[id] });
   }
   const steps = input.steps?.length ? input.steps.map((s) => ({ ...s })) : base.steps;
   const lead = input.lead?.length === 16 ? input.lead.slice() : base.lead;
@@ -145,6 +149,8 @@ export function normalizeProject(input: Partial<Project> | undefined): Project {
     scale: input.scale ?? base.scale,
     loop: input.loop ?? true,
     master: clamp01(input.master ?? base.master),
+    room: clamp01(input.room ?? base.room),
+    grit: clamp01(input.grit ?? base.grit),
     bassOctave: input.bassOctave === 1 ? 1 : input.bassOctave === 3 ? 3 : 2,
     steps,
     tracks,
@@ -156,6 +162,21 @@ export function normalizeProject(input: Partial<Project> | undefined): Project {
 function clamp01(n: number): number {
   if (Number.isNaN(n)) return 0.8;
   return Math.min(1, Math.max(0, n));
+}
+
+const KICK_VOICES: LeadVoice[] = ["punch", "tail", "metal"];
+const BASS_VOICES: LeadVoice[] = ["supersaw", "rumble", "acid"];
+const TONE_VOICES: LeadVoice[] = ["supersaw", "screech", "pluck", "industrial", "acid", "fm"];
+
+function sanitizeTrack(id: TrackId, trackState: TrackState): TrackState {
+  return { ...trackState, voice: validVoice(id, trackState.voice) };
+}
+
+function validVoice(id: TrackId, voice: LeadVoice): LeadVoice {
+  if (id === "kick") return KICK_VOICES.includes(voice) ? voice : "punch";
+  if (id === "bass") return BASS_VOICES.includes(voice) ? voice : "supersaw";
+  if (id === "hat" || id === "clap") return voice;
+  return TONE_VOICES.includes(voice) ? voice : "supersaw";
 }
 
 export function clampBpm(n: number): number {

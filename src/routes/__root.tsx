@@ -14,7 +14,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Estudio para componer progresiones, tocarlas en bucle y exportar MIDI o WAV con un kit hardstyle.",
+          "Estudio para componer progresiones, kicks y drops hardstyle, hard techno industrial y exportar MIDI o WAV.",
       },
       { name: "theme-color", content: "#09080b" },
     ],
